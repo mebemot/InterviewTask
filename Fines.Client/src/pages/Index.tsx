@@ -23,6 +23,9 @@ import {
 } from "@tabler/icons-react";
 import { useState } from "react";
 
+// Mirrors the API's server-side cap on the registration search term.
+const MAX_VEHICLE_REG_LENGTH = 20;
+
 export default function Index() {
   const [opened, { toggle }] = useDisclosure(false);
 
@@ -98,6 +101,7 @@ export default function Index() {
               flex="0 1 20rem"
               label="Vehicle Registration"
               placeholder="Search registration"
+              maxLength={MAX_VEHICLE_REG_LENGTH}
               value={vehicleRegInput}
               onChange={(event) =>
                 setVehicleRegInput(event.currentTarget.value)

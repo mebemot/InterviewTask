@@ -86,6 +86,34 @@ namespace Fines.Tests
         }
 
         [Fact]
+        public async Task GetFinesAsync_WhenVehicleRegNoExceedsMaxLength_ThrowsValidationException()
+        {
+            // Arrange (21 characters; cap is 20)
+            var filter = new FineFilter { VehicleRegNo = new string('A', 21) };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<ValidationException>(() => _service.GetFinesAsync(filter));
+            _mockRepository.Verify(
+                repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task GetFinesAsync_WhenVehicleRegNoAtMaxLength_DoesNotThrow()
+        {
+            // Arrange (exactly 20 characters)
+            var filter = new FineFilter { VehicleRegNo = new string('A', 20) };
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<FinesResponse>());
+
+            // Act
+            var result = await _service.GetFinesAsync(filter);
+
+            // Assert
+            Assert.NotNull(result);
+        }
+
+        [Fact]
         public async Task GetFinesAsync_WhenNoFinesMatch_ReturnsEmptyCollection()
         {
             // Arrange
