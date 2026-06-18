@@ -21,7 +21,7 @@ namespace Fines.Tests
         {
             // Arrange
             var finesEntities = GetSampleFinesEntities();
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(finesEntities);
 
             // Act
@@ -38,14 +38,14 @@ namespace Fines.Tests
         {
             // Arrange
             var finesEntities = GetSampleFinesEntities();
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(finesEntities);
 
             // Act
             await _service.GetFinesAsync();
 
             // Assert
-            _mockRepository.Verify(repo => repo.GetAllFinesAsync(), Times.Once);
+            _mockRepository.Verify(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace Fines.Tests
                     Customer = new CustomerEntity { Id = 1, CompanyName = "Acme Corporation Ltd" }
                 }
             };
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(finesEntities);
 
             // Act
@@ -98,7 +98,7 @@ namespace Fines.Tests
         public async Task GetFinesAsync_WhenNoFines_ReturnsEmptyCollection()
         {
             // Arrange
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<FinesEntity>());
 
             // Act
@@ -121,7 +121,7 @@ namespace Fines.Tests
                 new FinesEntity { Id = 4, FineNo = "FN-004", FineDate = DateTime.Now, FineType = FineType.NoInsurance, VehicleId = 4, Vehicle = new VehicleEntity { Id = 4, RegistrationNumber = "REG4" }, VehicleDriverName = "Driver4", CustomerId = 4, Customer = new CustomerEntity { Id = 4, CompanyName = "Customer4" } },
                 new FinesEntity { Id = 5, FineNo = "FN-005", FineDate = DateTime.Now, FineType = FineType.SeatBeltViolation, VehicleId = 5, Vehicle = new VehicleEntity { Id = 5, RegistrationNumber = "REG5" }, VehicleDriverName = "Driver5", CustomerId = 5, Customer = new CustomerEntity { Id = 5, CompanyName = "Customer5" } }
             };
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(finesEntities);
 
             // Act
@@ -140,7 +140,7 @@ namespace Fines.Tests
         public async Task GetFinesAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetAllFinesAsync(It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new Exception("Database error"));
 
             // Act & Assert

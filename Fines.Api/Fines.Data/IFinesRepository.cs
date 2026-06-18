@@ -2,5 +2,5 @@
 
 public interface IFinesRepository
 {
-    Task<IEnumerable<FinesEntity>> GetAllFinesAsync();
+    Task<IEnumerable<FinesEntity>> GetAllFinesAsync(CancellationToken cancellationToken = default);
 }

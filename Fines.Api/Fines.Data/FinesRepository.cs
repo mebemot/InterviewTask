@@ -12,11 +12,11 @@ public class FinesRepository : IFinesRepository
         _context = context;
     }
 
-    public async Task<IEnumerable<FinesEntity>> GetAllFinesAsync()
+    public async Task<IEnumerable<FinesEntity>> GetAllFinesAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Fines
             .Include(f => f.Vehicle)
             .Include(f => f.Customer)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 }

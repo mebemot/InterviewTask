@@ -16,9 +16,9 @@ public class FinesController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<FinesResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<FinesResponse>>> GetFines()
+    public async Task<ActionResult<IEnumerable<FinesResponse>>> GetFines(CancellationToken cancellationToken)
     {
-        var fines = await _finesService.GetFinesAsync();
+        var fines = await _finesService.GetFinesAsync(cancellationToken);
         return Ok(fines);
     }
 }

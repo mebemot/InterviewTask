@@ -12,9 +12,9 @@ public class FinesService : IFinesService
         _finesRepository = finesRepository;
     }
 
-    public async Task<IEnumerable<FinesResponse>> GetFinesAsync()
+    public async Task<IEnumerable<FinesResponse>> GetFinesAsync(CancellationToken cancellationToken = default)
     {
-        var fines = await _finesRepository.GetAllFinesAsync();
+        var fines = await _finesRepository.GetAllFinesAsync(cancellationToken);
         return fines.Select(MapToResponse);
     }
 
