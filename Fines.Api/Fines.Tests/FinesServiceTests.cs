@@ -1,5 +1,6 @@
+using Fines.Core.Dtos;
 using Fines.Core.Enums;
-using Fines.Data.Models;
+using Fines.Core.Exceptions;
 using Fines.Services;
 using Moq;
 
@@ -17,89 +18,110 @@ namespace Fines.Tests
         }
 
         [Fact]
-        public async Task GetFinesAsync_WhenCalled_ReturnsAllFines()
+        public async Task GetFinesAsync_WhenCalled_ReturnsFinesFromRepository()
         {
             // Arrange
-            var finesEntities = GetSampleFinesEntities();
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
+            var responses = GetSampleResponses();
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(responses);
 
             // Act
-            var result = await _service.GetFinesAsync();
+            var result = await _service.GetFinesAsync(new FineFilter());
 
             // Assert
-            var finesList = result.ToList();
-            Assert.NotNull(finesList);
-            Assert.Equal(3, finesList.Count);
+            Assert.Equal(responses, result.ToList());
         }
 
         [Fact]
-        public async Task GetFinesAsync_WhenCalled_CallsRepositoryOnce()
+        public async Task GetFinesAsync_WhenCalled_PassesFilterToRepositoryOnce()
         {
             // Arrange
-            var finesEntities = GetSampleFinesEntities();
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
+            var filter = new FineFilter { FineType = FineType.Speeding, VehicleRegNo = "ABC123" };
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<FinesResponse>());
 
             // Act
-            await _service.GetFinesAsync();
+            await _service.GetFinesAsync(filter);
 
             // Assert
-            _mockRepository.Verify(repo => repo.GetAllFinesAsync(), Times.Once);
+            _mockRepository.Verify(repo => repo.GetFinesAsync(filter, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public async Task GetFinesAsync_WhenCalled_MapsEntitiesToResponses()
+        public async Task GetFinesAsync_WhenFineTypeIsValid_DoesNotThrow()
         {
             // Arrange
-            var vehicle = new VehicleEntity
-            {
-                Id = 1,
-                RegistrationNumber = "ABC123",
-                Make = "Ford",
-                Model = "Focus",
-                Color = "Blue",
-                Year = 2020
-            };
+            var filter = new FineFilter { FineType = FineType.Parking };
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<FinesResponse>());
 
-            var finesEntities = new List<FinesEntity>
-            {
-                new FinesEntity
-                {
-                    Id = 1,
-                    FineNo = "FN-001",
-                    FineDate = new DateTime(2024, 1, 15),
-                    FineType = FineType.Speeding,
-                    VehicleId = 1,
-                    Vehicle = vehicle,
-                    VehicleDriverName = "John Doe"
-                }
-            };
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
-
-            // Act
-            var result = await _service.GetFinesAsync();
-
-            // Assert
-            var fine = result.First();
-            Assert.Equal(1, fine.Id);
-            Assert.Equal("FN-001", fine.FineNo);
-            Assert.Equal(new DateTime(2024, 1, 15), fine.FineDate);
-            Assert.Equal(FineType.Speeding, fine.FineType);
-            Assert.Equal("ABC123", fine.VehicleRegNo);
-            Assert.Equal("John Doe", fine.VehicleDriverName);
+            // Act & Assert
+            var result = await _service.GetFinesAsync(filter);
+            Assert.NotNull(result);
         }
 
         [Fact]
-        public async Task GetFinesAsync_WhenNoFines_ReturnsEmptyCollection()
+        public async Task GetFinesAsync_WhenFineTypeIsUndefined_ThrowsValidationException()
         {
             // Arrange
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(new List<FinesEntity>());
+            var filter = new FineFilter { FineType = (FineType)99 };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<ValidationException>(() => _service.GetFinesAsync(filter));
+        }
+
+        [Fact]
+        public async Task GetFinesAsync_WhenFineTypeIsUndefined_DoesNotCallRepository()
+        {
+            // Arrange
+            var filter = new FineFilter { FineType = (FineType)99 };
 
             // Act
-            var result = await _service.GetFinesAsync();
+            await Assert.ThrowsAsync<ValidationException>(() => _service.GetFinesAsync(filter));
+
+            // Assert
+            _mockRepository.Verify(
+                repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task GetFinesAsync_WhenVehicleRegNoExceedsMaxLength_ThrowsValidationException()
+        {
+            // Arrange (21 characters; cap is 20)
+            var filter = new FineFilter { VehicleRegNo = new string('A', 21) };
+
+            // Act & Assert
+            await Assert.ThrowsAsync<ValidationException>(() => _service.GetFinesAsync(filter));
+            _mockRepository.Verify(
+                repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()),
+                Times.Never);
+        }
+
+        [Fact]
+        public async Task GetFinesAsync_WhenVehicleRegNoAtMaxLength_DoesNotThrow()
+        {
+            // Arrange (exactly 20 characters)
+            var filter = new FineFilter { VehicleRegNo = new string('A', 20) };
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<FinesResponse>());
+
+            // Act
+            var result = await _service.GetFinesAsync(filter);
+
+            // Assert
+            Assert.NotNull(result);
+        }
+
+        [Fact]
+        public async Task GetFinesAsync_WhenNoFinesMatch_ReturnsEmptyCollection()
+        {
+            // Arrange
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<FinesResponse>());
+
+            // Act
+            var result = await _service.GetFinesAsync(new FineFilter());
 
             // Assert
             Assert.NotNull(result);
@@ -107,77 +129,23 @@ namespace Fines.Tests
         }
 
         [Fact]
-        public async Task GetFinesAsync_MapsAllFineTypes_Correctly()
-        {
-            // Arrange
-            var finesEntities = new List<FinesEntity>
-            {
-                new FinesEntity { Id = 1, FineNo = "FN-001", FineDate = DateTime.Now, FineType = FineType.Speeding, VehicleId = 1, Vehicle = new VehicleEntity { Id = 1, RegistrationNumber = "REG1" }, VehicleDriverName = "Driver1" },
-                new FinesEntity { Id = 2, FineNo = "FN-002", FineDate = DateTime.Now, FineType = FineType.Parking, VehicleId = 2, Vehicle = new VehicleEntity { Id = 2, RegistrationNumber = "REG2" }, VehicleDriverName = "Driver2" },
-                new FinesEntity { Id = 3, FineNo = "FN-003", FineDate = DateTime.Now, FineType = FineType.RedLightViolation, VehicleId = 3, Vehicle = new VehicleEntity { Id = 3, RegistrationNumber = "REG3" }, VehicleDriverName = "Driver3" },
-                new FinesEntity { Id = 4, FineNo = "FN-004", FineDate = DateTime.Now, FineType = FineType.NoInsurance, VehicleId = 4, Vehicle = new VehicleEntity { Id = 4, RegistrationNumber = "REG4" }, VehicleDriverName = "Driver4" },
-                new FinesEntity { Id = 5, FineNo = "FN-005", FineDate = DateTime.Now, FineType = FineType.SeatBeltViolation, VehicleId = 5, Vehicle = new VehicleEntity { Id = 5, RegistrationNumber = "REG5" }, VehicleDriverName = "Driver5" }
-            };
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
-                .ReturnsAsync(finesEntities);
-
-            // Act
-            var result = await _service.GetFinesAsync();
-
-            // Assert
-            var finesList = result.ToList();
-            Assert.Equal(FineType.Speeding, finesList[0].FineType);
-            Assert.Equal(FineType.Parking, finesList[1].FineType);
-            Assert.Equal(FineType.RedLightViolation, finesList[2].FineType);
-            Assert.Equal(FineType.NoInsurance, finesList[3].FineType);
-            Assert.Equal(FineType.SeatBeltViolation, finesList[4].FineType);
-        }
-
-        [Fact]
         public async Task GetFinesAsync_WhenRepositoryThrowsException_PropagatesException()
         {
             // Arrange
-            _mockRepository.Setup(repo => repo.GetAllFinesAsync())
+            _mockRepository.Setup(repo => repo.GetFinesAsync(It.IsAny<FineFilter>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new Exception("Database error"));
 
             // Act & Assert
-            await Assert.ThrowsAsync<Exception>(() => _service.GetFinesAsync());
+            await Assert.ThrowsAsync<Exception>(() => _service.GetFinesAsync(new FineFilter()));
         }
 
-        private static List<FinesEntity> GetSampleFinesEntities()
+        private static List<FinesResponse> GetSampleResponses()
         {
-            return new List<FinesEntity>
+            return new List<FinesResponse>
             {
-                new FinesEntity
-                {
-                    Id = 1,
-                    FineNo = "FN-001",
-                    FineDate = new DateTime(2024, 1, 15),
-                    FineType = FineType.Speeding,
-                    VehicleId = 1,
-                    Vehicle = new VehicleEntity { Id = 1, RegistrationNumber = "ABC123", Make = "Ford", Model = "Focus", Color = "Blue", Year = 2020 },
-                    VehicleDriverName = "John Doe"
-                },
-                new FinesEntity
-                {
-                    Id = 2,
-                    FineNo = "FN-002",
-                    FineDate = new DateTime(2024, 1, 20),
-                    FineType = FineType.Parking,
-                    VehicleId = 2,
-                    Vehicle = new VehicleEntity { Id = 2, RegistrationNumber = "XYZ789", Make = "Volkswagen", Model = "Golf", Color = "Silver", Year = 2021 },
-                    VehicleDriverName = "Jane Smith"
-                },
-                new FinesEntity
-                {
-                    Id = 3,
-                    FineNo = "FN-003",
-                    FineDate = new DateTime(2024, 2, 5),
-                    FineType = FineType.RedLightViolation,
-                    VehicleId = 3,
-                    Vehicle = new VehicleEntity { Id = 3, RegistrationNumber = "DEF456", Make = "BMW", Model = "3 Series", Color = "Black", Year = 2022 },
-                    VehicleDriverName = "Bob Johnson"
-                }
+                new FinesResponse { Id = 1, FineNo = "FN-001", FineDate = new DateTime(2024, 1, 15), FineType = FineType.Speeding, VehicleRegNo = "ABC123", VehicleDriverName = "John Doe", CustomerName = "Acme Corporation Ltd" },
+                new FinesResponse { Id = 2, FineNo = "FN-002", FineDate = new DateTime(2024, 1, 20), FineType = FineType.Parking, VehicleRegNo = "XYZ789", VehicleDriverName = "Jane Smith", CustomerName = "Tech Solutions UK" },
+                new FinesResponse { Id = 3, FineNo = "FN-003", FineDate = new DateTime(2024, 2, 5), FineType = FineType.RedLightViolation, VehicleRegNo = "DEF456", VehicleDriverName = "Bob Johnson", CustomerName = "Global Logistics Services" }
             };
         }
     }

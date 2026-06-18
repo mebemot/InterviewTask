@@ -1,6 +1,6 @@
-﻿using Fines.Data.Models;
+using Fines.Core.Dtos;
 
 public interface IFinesRepository
 {
-    Task<IEnumerable<FinesEntity>> GetAllFinesAsync();
+    Task<IEnumerable<FinesResponse>> GetFinesAsync(FineFilter filter, CancellationToken cancellationToken = default);
 }

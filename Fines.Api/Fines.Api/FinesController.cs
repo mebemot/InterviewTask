@@ -16,9 +16,10 @@ public class FinesController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<FinesResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<FinesResponse>>> GetFines()
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<IEnumerable<FinesResponse>>> GetFines([FromQuery] FineFilter filter, CancellationToken cancellationToken)
     {
-        var fines = await _finesService.GetFinesAsync();
+        var fines = await _finesService.GetFinesAsync(filter, cancellationToken);
         return Ok(fines);
     }
 }
