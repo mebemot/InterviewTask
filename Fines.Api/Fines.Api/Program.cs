@@ -1,3 +1,4 @@
+using Fines.Api;
 using Fines.Data;
 using Fines.Services;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Map application validation failures to 400 ProblemDetails responses.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ValidationExceptionHandler>();
 
 // Configure CORS policy to allow all origins
 builder.Services.AddCors(options =>
@@ -29,6 +34,9 @@ builder.Services.AddScoped<IFinesRepository, FinesRepository>();
 builder.Services.AddScoped<IFinesService, FinesService>();
 
 var app = builder.Build();
+
+// Convert unhandled exceptions (e.g. validation failures) into ProblemDetails.
+app.UseExceptionHandler();
 
 // Seed the database
 using (var scope = app.Services.CreateScope())

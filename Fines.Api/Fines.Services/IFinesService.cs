@@ -1,6 +1,6 @@
-﻿using Fines.Core.Dtos;
+using Fines.Core.Dtos;
 
 public interface IFinesService
 {
-    Task<IEnumerable<FinesResponse>> GetFinesAsync(CancellationToken cancellationToken = default);
+    Task<IEnumerable<FinesResponse>> GetFinesAsync(FineFilter filter, CancellationToken cancellationToken = default);
 }

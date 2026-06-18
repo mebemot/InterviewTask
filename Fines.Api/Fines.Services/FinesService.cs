@@ -1,5 +1,6 @@
-﻿using Fines.Core.Dtos;
-using Fines.Data.Models;
+using Fines.Core.Dtos;
+using Fines.Core.Enums;
+using Fines.Core.Exceptions;
 
 namespace Fines.Services;
 
@@ -12,23 +13,17 @@ public class FinesService : IFinesService
         _finesRepository = finesRepository;
     }
 
-    public async Task<IEnumerable<FinesResponse>> GetFinesAsync(CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<FinesResponse>> GetFinesAsync(FineFilter filter, CancellationToken cancellationToken = default)
     {
-        var fines = await _finesRepository.GetAllFinesAsync(cancellationToken);
-        return fines.Select(MapToResponse);
+        Validate(filter);
+        return await _finesRepository.GetFinesAsync(filter, cancellationToken);
     }
 
-    private static FinesResponse MapToResponse(FinesEntity fine)
+    private static void Validate(FineFilter filter)
     {
-        return new FinesResponse
+        if (filter.FineType.HasValue && !Enum.IsDefined(typeof(FineType), filter.FineType.Value))
         {
-            Id = fine.Id,
-            FineNo = fine.FineNo,
-            FineDate = fine.FineDate,
-            FineType = fine.FineType,
-            VehicleRegNo = fine.Vehicle.RegistrationNumber,
-            VehicleDriverName = fine.VehicleDriverName,
-            CustomerName = fine.Customer.CompanyName
-        };
+            throw new ValidationException($"'{(int)filter.FineType.Value}' is not a valid fine type.");
+        }
     }
 }
