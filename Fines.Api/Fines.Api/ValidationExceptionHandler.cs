@@ -10,6 +10,13 @@ namespace Fines.Api;
 /// </summary>
 public class ValidationExceptionHandler : IExceptionHandler
 {
+    private readonly IProblemDetailsService _problemDetailsService;
+
+    public ValidationExceptionHandler(IProblemDetailsService problemDetailsService)
+    {
+        _problemDetailsService = problemDetailsService;
+    }
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -20,15 +27,23 @@ public class ValidationExceptionHandler : IExceptionHandler
             return false;
         }
 
-        var problemDetails = new ProblemDetails
-        {
-            Status = StatusCodes.Status400BadRequest,
-            Title = "Invalid request",
-            Detail = validationException.Message
-        };
-
         httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
-        return true;
+
+        // Write through IProblemDetailsService rather than serialising by hand, so the
+        // response shares one contract with framework-produced ProblemDetails: content
+        // negotiation, traceId/instance enrichment, type defaults and any registered
+        // CustomizeProblemDetails callback all apply. If it cannot write (e.g. no
+        // matching formatter) it returns false and the exception propagates loudly.
+        return await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = validationException,
+            ProblemDetails = new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid request",
+                Detail = validationException.Message
+            }
+        });
     }
 }
